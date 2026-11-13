@@ -75,15 +75,18 @@ vi.mock("@cp949/react-webcam", () => {
     const [initialDefaultWebcamOptions] = useState(props.defaultWebcamOptions);
     const shouldMockError = props.webcamOptions?.deviceId === "__missing_camera__";
 
+    // 메서드 호출 형태(props.onStateChange?.())는 props 전체를 의존성으로 요구하므로 먼저 분리한다.
+    const { disabled, onStateChange } = props;
+
     useEffect(() => {
-      props.onStateChange?.(
-        props.disabled
+      onStateChange?.(
+        disabled
           ? { phase: "idle" }
           : shouldMockError
             ? { phase: "unavailable", errorCode: "device-not-found" }
             : { phase: "live" },
       );
-    }, [props.disabled, props.onStateChange, shouldMockError]);
+    }, [disabled, onStateChange, shouldMockError]);
 
     if (props.disabled) {
       if (Object.hasOwn(props, "disabledFallback")) {

@@ -18,10 +18,10 @@
     "test:demo-smoke": "DEMO_SMOKE=1 playwright test --project demo-smoke"
   },
   "devDependencies": {
-    "@playwright/test": "1.65.0",
-    "oxfmt": "0.78.0",
-    "oxlint": "1.93.0",
-    "turbo": "^2.11.11",
+    "@playwright/test": "1.65.1",
+    "oxfmt": "0.80.0",
+    "oxlint": "1.95.0",
+    "turbo": "^2.11.13",
     "typescript": "7.0.2",
     "yaml": "^2.9.1"
   },

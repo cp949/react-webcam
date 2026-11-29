@@ -44,6 +44,9 @@ export type UseWebcamControllerResult = WebcamController & {
   /** 현재 스트림에 처리할 수 있는 프레임이 있는지 여부. */
   readonly isFrameReady: boolean;
 
+  /** 현재 스트림의 비디오 트랙이 `muted`인지 여부. 스트림이 없으면 false다. */
+  readonly videoTrackMuted: boolean;
+
   /** 같은 옵션으로 카메라를 다시 요청한다. */
   retry: () => void;
 
@@ -284,6 +287,7 @@ export function useWebcamController(
       constraints,
       isLoaded,
       isFrameReady,
+      videoTrackMuted,
       retry,
 
       setVideoElement,
@@ -299,6 +303,7 @@ export function useWebcamController(
       constraints,
       isLoaded,
       isFrameReady,
+      videoTrackMuted,
       retry,
       setFlipped,
       setWebcamOptions,

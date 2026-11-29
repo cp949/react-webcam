@@ -20,6 +20,12 @@ export type UseWebcamResult = {
    * 비디오 트랙이 `muted`인 동안은 false다.
    */
   readonly isFrameReady: boolean;
+  /**
+   * 현재 스트림의 비디오 트랙이 `muted`이면 true다. 스트림이 없으면 false다.
+   * - 다른 앱이 카메라를 가져가거나 페이지가 백그라운드로 가면 `ended` 없이 true가 된다.
+   * - `isFrameReady`가 false인 이유가 준비 중인지 mute인지 구분할 때 쓴다.
+   */
+  readonly videoTrackMuted: boolean;
   /** 현재 스트림을 정리하고 같은 옵션으로 다시 요청한다. disabled 중에는 요청하지 않는다. */
   retry: () => void;
   /** 영상 재생만 멈춘다. 카메라 트랙은 유지한다. */
@@ -30,18 +36,20 @@ export type UseWebcamResult = {
 
 /** 외부 video에 스트림을 연결하고 요청·재생 에러와 프레임 준비 상태를 관리한다. */
 export function useWebcam(options: UseWebcamOptions): UseWebcamResult {
-  const { webcamDetail, isFrameReady, retry, pausePlayback, resumePlayback } = useWebcamController({
-    ...options,
-    manageVideoStyle: false,
-  });
+  const { webcamDetail, isFrameReady, videoTrackMuted, retry, pausePlayback, resumePlayback } =
+    useWebcamController({
+      ...options,
+      manageVideoStyle: false,
+    });
   return useMemo(
     () => ({
       detail: webcamDetail,
       isFrameReady,
+      videoTrackMuted,
       retry,
       pausePlayback,
       resumePlayback,
     }),
-    [webcamDetail, isFrameReady, retry, pausePlayback, resumePlayback],
+    [webcamDetail, isFrameReady, videoTrackMuted, retry, pausePlayback, resumePlayback],
   );
 }

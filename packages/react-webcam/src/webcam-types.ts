@@ -40,6 +40,16 @@ export type WebcamErrorCode =
   | "track-ended"
   | "unknown";
 
+/**
+ * Estimated origin of a `permission-denied` error.
+ * - `browser`: the site permission is blocked in the browser.
+ * - `system`: the browser allows the site, but the OS blocks camera or microphone access.
+ * - `unknown`: the origin could not be determined.
+ *
+ * This is a heuristic, not a guarantee. See `WebcamDetailError.permissionSource`.
+ */
+export type WebcamPermissionSource = "browser" | "system" | "unknown";
+
 // ---------------------------------------------------------------------------
 // WebcamDetail — phase 기준 discriminated union
 // ---------------------------------------------------------------------------
@@ -67,6 +77,11 @@ type WebcamDetailError = WithVideoSize & {
   error: Error;
   /** Constraints active when the error occurred. */
   constraints: MediaStreamConstraints;
+  /**
+   * Estimated origin of the denial. Set only when `errorCode` is `"permission-denied"`.
+   * Use it to choose between browser site-setting guidance and OS privacy-setting guidance.
+   */
+  permissionSource?: WebcamPermissionSource;
 };
 
 /**

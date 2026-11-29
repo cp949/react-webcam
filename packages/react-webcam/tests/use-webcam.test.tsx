@@ -98,6 +98,46 @@ describe("외부 video용 useWebcam", () => {
     expect(result.current.isFrameReady).toBe(true);
   });
 
+  it("videoTrackMuted는 트랙 mute 상태를 그대로 알려 준비 중과 구분한다", async () => {
+    const stream = createFakeMediaStream();
+    mockGetUserMedia(stream);
+    const video = createVideo();
+    const { result } = renderHook(() => useWebcam({ videoElement: video }));
+    expect(result.current.videoTrackMuted).toBe(false);
+    await advanceToStreamLoad();
+    // 프레임 전에는 준비 중이다. mute가 아니다.
+    expect(result.current.isFrameReady).toBe(false);
+    expect(result.current.videoTrackMuted).toBe(false);
+    setReadyState(video, 2);
+    act(() => {
+      stream.fireTrackMute();
+    });
+    expect(result.current.isFrameReady).toBe(false);
+    expect(result.current.videoTrackMuted).toBe(true);
+    act(() => {
+      stream.fireTrackUnmute();
+    });
+    expect(result.current.videoTrackMuted).toBe(false);
+  });
+
+  it("videoTrackMuted는 스트림이 정리되면 false로 돌아온다", async () => {
+    const stream = createFakeMediaStream();
+    mockGetUserMedia(stream);
+    const video = createVideo();
+    const { result, rerender } = renderHook(
+      ({ disabled }) => useWebcam({ videoElement: video, disabled }),
+      { initialProps: { disabled: false } },
+    );
+    await advanceToStreamLoad();
+    act(() => {
+      stream.fireTrackMute();
+    });
+    expect(result.current.videoTrackMuted).toBe(true);
+    rerender({ disabled: true });
+    await advanceToStreamLoad();
+    expect(result.current.videoTrackMuted).toBe(false);
+  });
+
   it("스트림을 얻을 때 이미 mute된 트랙이면 unmute 전까지 준비되지 않는다", async () => {
     const stream = createFakeMediaStream();
     // 이벤트 없이 처음부터 muted인 트랙을 만든다. muted는 읽기 전용이라 캐스트한다.

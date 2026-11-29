@@ -29,5 +29,6 @@ export type {
   WebcamErrorDetail,
   WebcamFitMode,
   WebcamOptions,
+  WebcamPermissionSource,
   WebcamPhase,
 } from "./webcam-types.js";

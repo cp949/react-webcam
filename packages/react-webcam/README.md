@@ -264,6 +264,11 @@ export function CameraSource() {
   `live` and `isFrameReady` turns `false` until the track is `unmuted`.
   A paused video may still have a usable frame; this flag does not mean frames
   keep advancing.
+- `videoTrackMuted` is `true` while the current video track is `muted`, and
+  `false` when there is no stream. Use it to tell "still starting" from "another
+  app took the camera" while `isFrameReady` is `false`. `Webcam` does not expose
+  this value; read `detail.mediaStream.getVideoTracks()[0].muted` from
+  `onStateChange` and listen for the track's `mute` / `unmute` events instead.
 - `retry()` stops the current stream and requests a new one with the same options.
   It also works after access failure or `track-ended`, but does not bypass browser
   permission requirements or request anything while disabled.
@@ -316,7 +321,7 @@ the consumer.
 
 | errorCode                 | phase         | Cause                                                                                                  | Consumer action                                                                                    |
 | ------------------------- | ------------- | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
-| `permission-denied`       | `denied`      | `NotAllowedError` or `PermissionDeniedError`. No policy block was confirmed.                           | Tell the user to allow access in the browser's site settings. `retry()` fails until then.          |
+| `permission-denied`       | `denied`      | `NotAllowedError` or `PermissionDeniedError`. No policy block was confirmed.                           | Guide by `permissionSource`. `retry()` fails until access is allowed.                              |
 | `policy-blocked`          | `denied`      | Permissions-Policy or the iframe `allow` attribute blocks the requested camera or mic.                 | Set the header on the host page or `allow="camera; microphone"` on the iframe.                     |
 | `security-error`          | `error`       | Media use is disabled for the document and the browser returned `SecurityError`.                       | Check the document policy and iframe settings. Do not show HTTPS guidance.                         |
 | `device-not-found`        | `unavailable` | No matching input device exists (`NotFoundError`).                                                     | Ask the user to connect a camera, then call `retry()`.                                             |
@@ -327,6 +332,32 @@ the consumer.
 | `aborted`                 | `error`       | The browser aborted the request (`AbortError`).                                                        | Call `retry()`.                                                                                    |
 | `track-ended`             | `error`       | The video track ended unexpectedly. Example: the camera was unplugged.                                 | Call `retry()` or enable `autoRecover`. An audio track ending reports `audioEnded`, not this code. |
 | `unknown`                 | `error`       | An exception outside the categories above.                                                             | Log `detail.error`'s `name` and `message`, and offer `retry()`.                                    |
+
+### Browser Denial Or OS Block, `permissionSource`
+
+When `errorCode` is `permission-denied`, `detail.permissionSource` estimates
+where the denial came from. Other error codes leave it unset. The guidance
+differs: a browser denial is fixed from the address bar, an OS block from the
+Windows or macOS privacy settings.
+
+| Value     | Meaning                                                    | Suggested guidance                        |
+| --------- | ---------------------------------------------------------- | ----------------------------------------- |
+| `browser` | The site permission is `denied` in the browser.            | Allow the camera from the address bar.    |
+| `system`  | The browser allows the site, but the request was rejected. | Allow the browser in OS privacy settings. |
+| `unknown` | The origin could not be determined.                        | Show both kinds of guidance.              |
+
+The value is a heuristic. The rules run in this order:
+
+1. The original message contains `by system` → `system`. Chrome is reported to
+   use `"Permission denied by system"` for OS blocks. This is not yet verified
+   on real devices, so the rules below do not depend on it.
+2. `navigator.permissions.query()` reports `denied` for any requested kind
+   (`camera`, plus `microphone` when audio is requested) → `browser`.
+3. Every requested kind reports `granted` → `system`.
+4. `prompt`, an unsupported query, an exception, or no answer within 500 ms →
+   `unknown`. `prompt` cannot separate a dismissed prompt from an OS block.
+
+The permission query delays the `denied` detail by at most 500 ms.
 
 ## Observe Runtime State With `onStateChange`
 

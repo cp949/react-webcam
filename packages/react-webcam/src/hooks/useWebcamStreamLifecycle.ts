@@ -16,6 +16,7 @@
 import { useEffect, useState } from "react";
 import { ensureError } from "../utils/ensure-error.js";
 import {
+  detectPermissionSource,
   mapDomExceptionToErrorCode,
   requestUserMedia,
   stopStream,
@@ -123,11 +124,18 @@ export function useWebcamStreamLifecycle({
       } catch (err) {
         if (ctx.canceled) return;
         const errorCode = mapDomExceptionToErrorCode(err);
+        // 권한 조회는 비동기라 판정 뒤 취소 여부를 다시 확인한다.
+        const permissionSource =
+          errorCode === "permission-denied"
+            ? await detectPermissionSource(err, currentConstraints)
+            : undefined;
+        if (ctx.canceled) return;
         setStreamState({
           phase: errorCodeToPhase(errorCode),
           errorCode,
           error: ensureError(err),
           constraints: currentConstraints,
+          ...(permissionSource ? { permissionSource } : {}),
         });
       }
     }

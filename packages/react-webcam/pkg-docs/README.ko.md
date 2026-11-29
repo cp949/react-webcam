@@ -249,6 +249,11 @@ export function CameraSource() {
   `muted`가 된다. 이때 `phase`는 `live`로 남고 `isFrameReady`는 트랙이 `unmute`될
   때까지 `false`가 된다. 일시 정지한 영상에도 사용 가능한 프레임이 남을 수 있으므로
   이 값이 프레임의 계속된 갱신을 뜻하지는 않는다.
+- `videoTrackMuted`는 현재 비디오 트랙이 `muted`이면 `true`이고 스트림이 없으면
+  `false`다. `isFrameReady`가 `false`일 때 "아직 준비 중"과 "다른 앱이 카메라를
+  가져감"을 구분하는 데 쓴다. `Webcam` 컴포넌트는 이 값을 따로 노출하지 않는다.
+  `onStateChange`의 `detail.mediaStream.getVideoTracks()[0].muted`를 읽고 트랙의
+  `mute` / `unmute` 이벤트를 구독한다.
 - `retry()`는 기존 스트림을 종료하고 같은 옵션으로 새로 요청한다. 권한 요청 실패나
   `track-ended` 뒤에도 사용할 수 있다. 브라우저 권한 제한을 우회하지 않으며
   `disabled` 중에는 요청하지 않는다.
@@ -298,7 +303,7 @@ export function CameraSource() {
 
 | errorCode                 | phase         | 원인                                                                                           | 소비자 조치                                                                                                 |
 | ------------------------- | ------------- | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `permission-denied`       | `denied`      | `NotAllowedError` 또는 `PermissionDeniedError`. 정책 차단은 확인되지 않았습니다.               | 브라우저 사이트 설정에서 허용하도록 안내합니다. 허용 전에는 `retry()`가 같은 오류입니다.                    |
+| `permission-denied`       | `denied`      | `NotAllowedError` 또는 `PermissionDeniedError`. 정책 차단은 확인되지 않았습니다.               | `permissionSource`에 맞춰 안내합니다. 허용 전에는 `retry()`가 같은 오류입니다.                              |
 | `policy-blocked`          | `denied`      | Permissions-Policy 또는 iframe `allow` 속성이 요청한 카메라·마이크를 막습니다.                 | 호스트 페이지의 헤더나 iframe에 `allow="camera; microphone"`을 설정합니다.                                  |
 | `security-error`          | `error`       | 문서의 미디어 사용이 비활성화되어 브라우저가 `SecurityError`를 반환했습니다.                   | 문서 정책과 iframe 설정을 확인합니다. HTTPS 안내를 보이지 않습니다.                                         |
 | `device-not-found`        | `unavailable` | 요청한 입력 장치가 없습니다(`NotFoundError`).                                                  | 카메라 연결을 안내하고 연결 뒤 `retry()`를 호출합니다.                                                      |
@@ -309,6 +314,31 @@ export function CameraSource() {
 | `aborted`                 | `error`       | 브라우저가 요청을 중단했습니다(`AbortError`).                                                  | `retry()`를 호출합니다.                                                                                     |
 | `track-ended`             | `error`       | 영상 트랙이 예기치 않게 종료되었습니다. 예: 카메라 분리.                                       | `retry()`를 호출하거나 `autoRecover`를 켭니다. 마이크 트랙 종료는 이 코드가 아니라 `audioEnded`로 알립니다. |
 | `unknown`                 | `error`       | 위 분류에 없는 예외입니다.                                                                     | `detail.error`의 `name`과 `message`를 로그로 남기고 `retry()`를 제공합니다.                                 |
+
+### 브라우저 거부와 OS 차단 구분 - `permissionSource`
+
+`errorCode`가 `permission-denied`이면 `detail.permissionSource`에 거부 출처의 추정값이 들어갑니다.
+다른 오류 코드에서는 비어 있습니다. 해결 방법이 다르기 때문입니다.
+브라우저 거부는 주소창에서 풀고, OS 차단은 Windows·macOS 개인정보 설정에서 풉니다.
+
+| 값        | 뜻                                       | 안내 예                                                |
+| --------- | ---------------------------------------- | ------------------------------------------------------ |
+| `browser` | 브라우저의 사이트 권한이 `denied`입니다. | 주소창에서 카메라를 허용하도록 안내합니다.             |
+| `system`  | 사이트는 허용인데 요청이 거부됐습니다.   | OS 개인정보 설정에서 브라우저를 허용하도록 안내합니다. |
+| `unknown` | 출처를 판정하지 못했습니다.              | 두 안내를 함께 보여 줍니다.                            |
+
+이 값은 추정입니다. 아래 순서로 판정합니다.
+
+1. 원본 메시지에 `by system`이 있으면 `system`입니다. Chrome은 OS 차단에
+   `"Permission denied by system"`을 준다고 알려져 있습니다. 실기기 확인 전이므로
+   아래 규칙은 이 문자열에 기대지 않습니다.
+2. 요청한 종류(`camera`, 오디오를 요청하면 `microphone`도) 중 하나라도
+   `navigator.permissions.query()`가 `denied`이면 `browser`입니다.
+3. 요청한 종류가 모두 `granted`이면 `system`입니다.
+4. `prompt`, 조회 미지원, 예외, 500ms 안에 응답 없음은 `unknown`입니다.
+   `prompt`는 프롬프트를 닫은 경우와 OS 차단을 구분하지 못합니다.
+
+권한 조회 때문에 `denied` detail 보고가 최대 500ms 늦어질 수 있습니다.
 
 ## 상태 변화 감지 - `onStateChange`
 

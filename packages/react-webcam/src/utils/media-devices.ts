@@ -14,7 +14,7 @@
  * - 지원/보안 문제는 `WebcamRequestError`로 throw한다.
  * - getUserMedia 실패는 DOMException을 그대로 전파하며, 호출측에서 `mapDomExceptionToErrorCode`로 변환한다.
  */
-import type { WebcamErrorCode } from "../webcam-types.js";
+import type { WebcamErrorCode, WebcamPermissionSource } from "../webcam-types.js";
 
 /**
  * `requestUserMedia`가 던지는 typed 에러다.
@@ -61,6 +61,66 @@ export function mapDomExceptionToErrorCode(err: unknown): WebcamErrorCode {
     default:
       return "unknown";
   }
+}
+
+/** 권한 조회가 끝나지 않을 때 오류 보고를 막지 않도록 기다리는 최대 시간이다. */
+const PERMISSION_QUERY_TIMEOUT_MS = 500;
+
+/**
+ * 카메라·마이크 권한 상태를 조회한다.
+ * - 미지원, 예외, 시간 초과는 undefined다.
+ * - Firefox 일부 버전은 `camera` 이름을 지원하지 않아 예외를 던진다.
+ */
+async function queryPermissionState(
+  name: "camera" | "microphone",
+): Promise<PermissionState | undefined> {
+  if (typeof navigator === "undefined" || !navigator.permissions?.query) return undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const timeout = new Promise<undefined>((resolve) => {
+      timer = setTimeout(() => resolve(undefined), PERMISSION_QUERY_TIMEOUT_MS);
+    });
+    const query = navigator.permissions
+      .query({ name: name as PermissionName })
+      .then((status) => status.state);
+    return await Promise.race([query, timeout]);
+  } catch {
+    return undefined;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * `permission-denied`가 브라우저 거부인지 OS 차단인지 추정한다.
+ *
+ * 판정 순서:
+ * 1. 원본 메시지에 "by system"이 있으면 system이다.
+ *    - Chrome은 OS 차단에 "Permission denied by system"을 준다고 알려져 있다.
+ *    - 실기기 확인 전이다. 이 문자열에만 기대지 않도록 2–4단계를 둔다.
+ * 2. 요청한 종류 중 하나라도 권한 조회가 `denied`이면 browser다.
+ * 3. 요청한 종류가 모두 `granted`이면 system이다.
+ *    - 사이트는 허용인데 거부됐으므로 OS 차단으로 본다.
+ *    - 마이크를 함께 요청하면 마이크도 조회한다. 카메라만 보면 마이크 거부를 system으로 오판한다.
+ * 4. `prompt`, 미지원, 예외, 시간 초과는 unknown이다.
+ *    - `prompt`는 사용자가 프롬프트를 닫은 경우와 OS 차단을 구분할 수 없다.
+ */
+export async function detectPermissionSource(
+  err: unknown,
+  constraints: MediaStreamConstraints,
+): Promise<WebcamPermissionSource> {
+  const message = err instanceof Error ? err.message : "";
+  if (/by system/i.test(message)) return "system";
+
+  const names: Array<"camera" | "microphone"> = [];
+  if (constraints.video) names.push("camera");
+  if (constraints.audio) names.push("microphone");
+  if (names.length === 0) return "unknown";
+
+  const states = await Promise.all(names.map(queryPermissionState));
+  if (states.includes("denied")) return "browser";
+  if (states.every((state) => state === "granted")) return "system";
+  return "unknown";
 }
 
 function getBrowserMediaDevices(): MediaDevices {

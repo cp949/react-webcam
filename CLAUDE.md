@@ -50,7 +50,7 @@ pnpm readme:package
 pnpm readme:package:check
 pnpm test:chrome83  # Chrome 83 컨테이너 필요, "Chrome 83 floor validation" 절 참고
 pnpm test:demo-smoke  # 데모 각 섹션을 Playwright 번들 Chromium으로 연다. 패키지와 데모를 빌드한다. CI에는 없다.
-pnpm release  # packages/react-webcam에서 release-it 실행(같은 경로의 커밋만 버전/changelog 대상): 버전 결정·changelog·커밋·태그·push·npm publish를 한 번에 처리
+pnpm release  # packages/react-webcam에서 release-it 실행(같은 경로의 커밋만 버전/changelog 대상): 버전 결정·changelog·커밋·태그·push. npm publish는 태그를 받은 GitHub Actions(release.yml)가 한다
 
 # 데모 앱
 pnpm --filter demo dev
@@ -107,7 +107,7 @@ release-it 설정은 `packages/react-webcam/.release-it.json`에 있다.
    - 필요하면 `pnpm test:chrome83`으로 Chrome 83 컨테이너 실브라우저 스모크를
      실행한다(podman 필요, 결과는 "Chrome 83 통과"로만 기록하고 "Chrome 75
      실행"이라 표기하지 않는다).
-2. 실제로 커밋·태그·push·npm publish가 일어나기 전에 dry-run으로 미리 확인한다.
+2. 실제로 커밋·태그·push가 일어나기 전에 dry-run으로 미리 확인한다.
    ```bash
    pnpm release --dry-run --ci
    ```
@@ -119,24 +119,32 @@ release-it 설정은 `packages/react-webcam/.release-it.json`에 있다.
    ```
    이 명령은 `packages/react-webcam`에서 `release-it`을 실행해 다음을 한 번에 처리한다.
    - Conventional Commits 기반 버전 결정과 `CHANGELOG.md` 갱신
-   - release-it 내장 npm 플러그인의 `publishPackageManager: "pnpm"` 설정으로 npm 배포
    - `chore: release vX.Y.Z` 커밋 생성
    - `vX.Y.Z` annotated 태그 생성 (`@cp949/...` 형식의 package-scoped 태그는 사용하지 않는다)
    - `git push`로 커밋과 태그를 원격에 반영
-4. npm에 실제로 반영됐는지 확인한다.
+   release-it은 npm에 배포하지 않는다(`.release-it.json`의 `npm.publish: false`).
+   태그 push는 되돌릴 수 없는 npm 공개 배포를 일으킨다.
+4. 태그 push를 받은 `release.yml`의 `publish` job이 npm에 배포한다.
+   - 인증은 npm trusted publishing(OIDC)이다. npm 토큰 secret을 쓰지 않는다.
+   - 배포 전에 확인한다: 태그 커밋이 `origin/main` 또는 `origin/dev`에 포함되는지,
+     태그가 `v<package.json 버전>`과 같은지, `pnpm test`·`check-types`·`lint`가 통과하는지.
+   - 하나라도 실패하면 배포하지 않는다.
+   - `npm publish --provenance --access public`으로 provenance를 붙인다.
+   - npmjs.com 패키지 설정의 trusted publisher에 저장소 `cp949/react-webcam`과
+     workflow 파일명 `release.yml`이 등록돼 있어야 한다. 파일명을 바꾸면 등록도 바꾼다.
+   - 로컬 `npm publish`/`pnpm publish`는 `prepublishOnly` 가드(`scripts/publish-guard.mjs`)가 막는다.
+     dry-run과 GitHub Actions 태그 실행만 허용한다.
+
+   진행과 결과를 확인한다.
    ```bash
+   gh run list --workflow release.yml
    npm view @cp949/react-webcam version
    ```
-   일반 터미널 실행에서는 내장 npm 플러그인이 pnpm에 입출력을 전달해 OTP나
-   브라우저 인증을 진행한다. 대화형 인증이 필요하면 `--ci`를 붙이지 않는다.
-   문자열 `after:release` 훅은 입출력을 캡처하므로 배포에 사용하지 않는다.
-   publish 실패 시 먼저 `git status`, 릴리스 커밋과 태그 존재 여부를 확인한다.
-   커밋·태그·push까지 이미 끝난 경우에는 `pnpm release`를 다시 실행하지 않고
-   `packages/react-webcam`에서 `pnpm publish --no-git-checks`만 다시 실행한다.
-   내장 npm 플러그인은 publish 성공 후 릴리스 커밋·태그·push를 진행하므로,
-   publish 실패 시 남은 버전·changelog 변경과 Git 상태를 확인한 뒤 복구한다.
-5. GitHub에서 `vX.Y.Z` 태그가 올라왔는지, `release.yml` 워크플로우가 만든 GitHub
-   Release가 올바른지 확인한다.
+   `publish` job이 실패하면 로컬에서 배포하지 않는다.
+   - 일시적 실패(네트워크, registry)면 GitHub에서 실패한 job을 다시 실행한다.
+   - 코드나 검증 문제면 수정 커밋을 올리고 다음 버전으로 다시 릴리스한다.
+5. GitHub에서 `release.yml` 워크플로우가 만든 GitHub Release가 올바른지 확인한다.
+   `github-release`와 `verify-registry-install` job은 `publish` 성공 뒤에만 실행한다.
    `verify-registry-install` job도 확인한다.
    - 태그 버전을 레지스트리에서 설치해 ESM `import`, CJS `require`, 타입 검사를 실행한다.
    - 설치는 30초 간격으로 5회까지 재시도한다.

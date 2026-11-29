@@ -25,6 +25,7 @@
     "test:watch": "vitest",
     "prepare": "pnpm build",
     "prepack": "pnpm build",
+    "prepublishOnly": "node ./scripts/publish-guard.mjs",
     "release": "release-it"
   },
   "devDependencies": {

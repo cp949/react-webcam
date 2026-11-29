@@ -83,8 +83,10 @@ pnpm readme:package:check
 ```
 
 `pnpm release-it` runs the package release workflow from the repository root.
-It requires a clean `main` or `dev` branch and performs versioning, tagging, pushing,
-and npm publishing. See the [release procedure](./CLAUDE.md#릴리스-절차) (Korean).
+It requires a clean `main` or `dev` branch and performs versioning, tagging, and pushing.
+The pushed `v*` tag triggers `.github/workflows/release.yml`, which publishes to npm
+with trusted publishing (OIDC) and provenance. Local `npm publish` is blocked.
+See the [release procedure](./CLAUDE.md#릴리스-절차) (Korean).
 
 `pnpm lint` and `pnpm lint:fix` run oxlint with the root `.oxlintrc.json`.
 `pnpm format` runs oxfmt with the root `.oxfmtrc.json` and rewrites files.

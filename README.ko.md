@@ -82,7 +82,9 @@ pnpm readme:package:check
 ```
 
 `pnpm release-it`은 저장소 루트에서 패키지 릴리스 절차를 실행한다.
-변경사항이 없는 `main` 또는 `dev` 브랜치가 필요하며 버전 증가, 태그 생성, push와 npm 배포를 수행한다.
+변경사항이 없는 `main` 또는 `dev` 브랜치가 필요하며 버전 증가, 태그 생성, push를 수행한다.
+push된 `v*` 태그를 받은 `.github/workflows/release.yml`이 trusted publishing(OIDC)과 provenance로 npm에 배포한다.
+로컬 `npm publish`는 막혀 있다.
 자세한 순서와 복구 방법은 [릴리스 절차](./CLAUDE.md#릴리스-절차)를 참고한다.
 
 `pnpm lint`와 `pnpm lint:fix`는 루트 `.oxlintrc.json`으로 oxlint를 실행한다.

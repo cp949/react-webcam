@@ -5,12 +5,64 @@ on:
     tags:
       - "v*"
 
+# v* 태그 push에서 @cp949/react-webcam을 npm에 배포한다.
+# npm 토큰 없이 trusted publishing(OIDC)으로 인증한다.
+# npmjs.com 패키지 설정의 trusted publisher에 저장소 cp949/react-webcam과 이 파일명(release.yml)이 등록돼 있어야 한다.
+# 파일명을 바꾸면 등록도 바꾼다.
 permissions:
-  contents: write
+  contents: read
 
 jobs:
+  publish:
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          # main·dev 포함 여부를 확인하려면 전체 이력이 필요하다.
+          fetch-depth: 0
+
+      # pnpm 버전은 package.json의 packageManager 필드를 따른다.
+      - uses: pnpm/action-setup@v6
+
+      # trusted publishing은 npm CLI 11.5.1 이상이 필요하다. Node 24에 번들된 npm을 쓴다.
+      # registry-url은 지정하지 않는다. 지정하면 토큰 자리표시자가 담긴 .npmrc가 만들어져 OIDC 인증을 가린다.
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24.21.0
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # release-it은 main과 dev에서 릴리스한다. 두 브랜치에 없는 커밋의 태그는 배포하지 않는다.
+      - name: Check tag commit is on main or dev
+        run: |
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main \
+            || git merge-base --is-ancestor "$GITHUB_SHA" origin/dev
+
+      # 태그와 package.json 버전이 다르면 배포하지 않는다.
+      - name: Check tag matches package version
+        run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./packages/react-webcam/package.json').version")"
+
+      # 데모의 타입 검사와 테스트가 패키지 dist를 참조한다.
+      - run: pnpm --filter @cp949/react-webcam build
+      - run: pnpm test
+      - run: pnpm check-types
+      - run: pnpm lint
+
+      # prepublishOnly 가드(scripts/publish-guard.mjs)는 GitHub Actions의 태그 실행을 허용한다.
+      # prepack이 dist와 llm.txt를 다시 만든다.
+      - run: npm publish --provenance --access public
+        working-directory: packages/react-webcam
+
   github-release:
-    runs-on: ubuntu-latest
+    needs: publish
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
 
     steps:
       - name: Check out repository
@@ -68,7 +120,8 @@ jobs:
   # 게시 직후 레지스트리에서 설치한 결과를 소비자 관점으로 검증한다.
   # 레지스트리 전파 지연에 대비해 설치를 30초 간격으로 5회까지 재시도한다.
   verify-registry-install:
-    runs-on: ubuntu-latest
+    needs: publish
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
       contents: read

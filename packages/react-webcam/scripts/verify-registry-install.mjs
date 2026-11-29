@@ -105,12 +105,19 @@ async function exec(command, args, cwd) {
   }
 }
 
-/** 임시 프로젝트에 정확한 버전을 설치한다. 타입 검사용 도구도 함께 설치한다. */
+/**
+ * 임시 프로젝트에 정확한 버전을 설치한다. 타입 검사용 도구도 함께 설치한다.
+ *
+ * `--prefer-online`으로 매번 registry 메타데이터를 다시 확인한다.
+ * 없으면 첫 시도가 받은 게시 전 메타데이터를 npm 캐시가 몇 분간 재사용한다.
+ * 그동안 재시도가 모두 ETARGET으로 실패한다(v3.2.0 release run에서 확인).
+ */
 async function installFromRegistry(projectDir, version) {
   await exec(
     "npm",
     [
       "install",
+      "--prefer-online",
       "--no-audit",
       "--no-fund",
       "--ignore-scripts",

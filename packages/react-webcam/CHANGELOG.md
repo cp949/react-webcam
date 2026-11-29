@@ -1,5 +1,11 @@
 # Changelog
 
+## [3.2.0](https://github.com/cp949/react-webcam/compare/v3.1.0...v3.2.0) (2026-11-29)
+
+### Features
+
+* 카메라 진단용 permissionSource와 videoTrackMuted를 추가 ([7c77089](https://github.com/cp949/react-webcam/commit/7c7708998a08c58724c1ef7a20a081360bc1693e))
+
 ## [3.1.0](https://github.com/cp949/react-webcam/compare/v3.0.1...v3.1.0) (2026-11-02)
 
 ### Features

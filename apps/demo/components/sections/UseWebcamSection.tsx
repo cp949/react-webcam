@@ -114,20 +114,32 @@ export default function UseWebcamSection() {
               color={camera.isFrameReady ? "success" : "default"}
               size='small'
             />
+            <Chip
+              label={`videoTrackMuted: ${String(camera.videoTrackMuted)}`}
+              color={camera.videoTrackMuted ? "warning" : "default"}
+              size='small'
+            />
             {frameReadyDelayMs !== null && (
               <Chip label={`프레임 준비까지: ${frameReadyDelayMs}ms`} size='small' />
             )}
             {"errorCode" in detail && (
               <Chip label={`errorCode: ${detail.errorCode}`} color='error' size='small' />
             )}
+            {"permissionSource" in detail && detail.permissionSource && (
+              <Chip
+                label={`permissionSource: ${detail.permissionSource}`}
+                color='error'
+                size='small'
+              />
+            )}
           </Stack>
 
           {detail.phase === "live" && !camera.isFrameReady && (
             <Alert severity='warning'>
               <Typography variant='body2'>
-                phase는 live인데 isFrameReady가 false입니다. 트랙이 mute 상태이거나 첫 프레임을
-                기다리는 중입니다. 다른 앱이 카메라를 가져가거나 페이지가 백그라운드로 가면 트랙이
-                ended 없이 mute되며, unmute되면 isFrameReady가 true로 돌아옵니다.
+                {camera.videoTrackMuted
+                  ? "phase는 live인데 비디오 트랙이 mute 상태입니다. 다른 앱이 카메라를 가져갔거나 페이지가 백그라운드로 갔습니다. unmute되면 isFrameReady가 true로 돌아옵니다."
+                  : "phase는 live인데 isFrameReady가 false입니다. 첫 프레임을 기다리는 중입니다."}
               </Typography>
             </Alert>
           )}

@@ -158,6 +158,7 @@ vi.mock("@cp949/react-webcam", () => {
     return {
       detail: live ? { phase: "live" } : { phase: "idle" },
       isFrameReady: live && (mockUseWebcam.frameReady ?? true),
+      videoTrackMuted: false,
       retry: () => {},
       pausePlayback: () => {},
       resumePlayback: () => {},
@@ -496,14 +497,14 @@ describe("demo disabled sections", () => {
       fireEvent.click(screen.getAllByText("useWebcam")[0]!);
 
       expect(screen.getByText("phase: live")).toBeTruthy();
-      expect(screen.getByText(/트랙이 mute 상태이거나 첫 프레임을 기다리는 중/)).toBeTruthy();
+      expect(screen.getByText(/첫 프레임을 기다리는 중/)).toBeTruthy();
       expect(screen.queryByText(/프레임 준비까지/)).toBeNull();
 
       mockUseWebcam.frameReady = true;
       // muted 스위치로 리렌더만 일으킨다.
       fireEvent.click(screen.getByLabelText("muted"));
 
-      expect(screen.queryByText(/트랙이 mute 상태이거나/)).toBeNull();
+      expect(screen.queryByText(/첫 프레임을 기다리는 중/)).toBeNull();
       expect(screen.getByText(/프레임 준비까지: \d+ms/)).toBeTruthy();
     } finally {
       mockUseWebcam.frameReady = undefined;
